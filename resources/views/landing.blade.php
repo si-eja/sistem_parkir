@@ -276,7 +276,7 @@
             </div>
         </div>
 
-        <!-- CARD ALUR & CARA PARKIR MANDIRI (KANAN) -->
+        <!-- CARD ALUR & CARA PARKIR DIGITAL (KANAN) -->
         <div class="col-lg-7 col-md-12">
             <div class="bento-card h-100 p-4 d-flex flex-column justify-content-between bg-white" style="border-top: 4px solid var(--unsil-yellow);">
                 <div>
@@ -284,15 +284,15 @@
                         <i class="bi bi-info-circle-fill text-unsil fs-4"></i>
                         <h4 class="fw-bold text-dark mb-0">Petunjuk Parkir Digital</h4>
                     </div>
-                    <p class="text-muted small mb-4">Prosedur singkat penggunaan sistem E-Parkir mandiri di area Universitas Siliwangi.</p>
+                    <p class="text-muted small mb-4">Panduan masuk dan keluar area parkir bagi Dosen &amp; Mahasiswa Universitas Siliwangi.</p>
 
                     <div class="d-flex flex-column gap-3">
                         <div class="d-flex align-items-start gap-3 p-3 rounded-3 bg-unsil-soft bg-opacity-50 border border-success border-opacity-10">
                             <div class="step-icon">1</div>
                             <div>
-                                <h6 class="fw-bold text-dark mb-1 fs-6">Pilih Lokasi & Check-In Mandiri</h6>
+                                <h6 class="fw-bold text-dark mb-1 fs-6">Cek Kuota &amp; Sesuaikan Zona Parkir</h6>
                                 <p class="text-muted small mb-0" style="font-size: 0.8rem;">
-                                    Buka dashboard pengendara, lalu pilih area fakultas yang masih memiliki sisa slot kosong.
+                                    Pastikan area tujuan masih tersedia dan sesuai status Anda (<strong>Zona Dosen</strong> atau <strong>Zona Mahasiswa</strong>) sebelum memasuki gerbang.
                                 </p>
                             </div>
                         </div>
@@ -300,9 +300,9 @@
                         <div class="d-flex align-items-start gap-3 p-3 rounded-3 bg-unsil-soft bg-opacity-50 border border-success border-opacity-10">
                             <div class="step-icon">2</div>
                             <div>
-                                <h6 class="fw-bold text-dark mb-1 fs-6">Tunjukkan Barcode Identitas</h6>
+                                <h6 class="fw-bold text-dark mb-1 fs-6">Scan QR Code di Gerbang Masuk</h6>
                                 <p class="text-muted small mb-0" style="font-size: 0.8rem;">
-                                    Scan / perlihatkan Barcode QR Identitas pada layar ponsel Anda ke Petugas Jukir di gerbang masuk.
+                                    Tunjukkan <strong>QR Code Identitas</strong> Anda kepada Jukir untuk validasi zona dan mendapatkan nomor slot parkir secara otomatis.
                                 </p>
                             </div>
                         </div>
@@ -310,9 +310,9 @@
                         <div class="d-flex align-items-start gap-3 p-3 rounded-3 bg-unsil-soft bg-opacity-50 border border-success border-opacity-10">
                             <div class="step-icon">3</div>
                             <div>
-                                <h6 class="fw-bold text-dark mb-1 fs-6">Selesai Parkir (Check-Out)</h6>
+                                <h6 class="fw-bold text-dark mb-1 fs-6">Scan Ulang QR Saat Keluar (Check-Out)</h6>
                                 <p class="text-muted small mb-0" style="font-size: 0.8rem;">
-                                    Tekan tombol <strong>Check-Out Mandiri</strong> ketika Anda hendak keluar area agar kuota slot dilepaskan kembali.
+                                    Pindai kembali <strong>QR Code</strong> di pos Jukir saat hendak meninggalkan area agar status parkir selesai dan slot kembali tersedia.
                                 </p>
                             </div>
                         </div>
@@ -321,7 +321,7 @@
 
                 <div class="pt-3 border-top mt-3 d-flex align-items-center justify-content-between text-muted small">
                     <span style="font-size: 0.75rem;"><i class="bi bi-shield-check text-unsil me-1"></i> Terintegrasi Pos Jukir UNSIL</span>
-                    <span style="font-size: 0.75rem;"><i class="bi bi-clock text-warning me-1"></i> Akses 24/7</span>
+                    <span style="font-size: 0.75rem;"><i class="bi bi-qr-code-scan text-warning me-1"></i> Validasi QR Real-Time</span>
                 </div>
             </div>
         </div>

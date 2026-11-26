@@ -261,13 +261,6 @@
                             <span>Data Petugas Parkir</span>
                         </a>
                     @endif
-
-                    <hr class="border-warning border-opacity-25 my-1">
-
-                    <a href="{{ route('landing') }}" class="nav-link-custom">
-                        <i class="bi bi-globe2 fs-5"></i>
-                        <span>Lihat Landing Page</span>
-                    </a>
                 </nav>
             </div>
 
