@@ -262,6 +262,17 @@
                         <label class="form-label small fw-semibold text-muted">Password Akun</label>
                         <input type="password" name="password" class="form-control rounded-3" placeholder="Minimal 6 karakter" required>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Penempatan Pos Area Parkir</label>
+                        <select name="area_id" class="form-select rounded-3" required>
+                            <option value="">-- Pilih Lokasi Tugas Jukir --</option>
+                            @foreach($areas as $areaItem)
+                                <option value="{{ $areaItem->id }}">
+                                    📍 {{ $areaItem->nama_area }} ({{ $areaItem->kode_area }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
                 <div class="modal-footer border-0 pt-0 px-4 pb-4">
                     <button type="button" class="btn btn-light rounded-3 fw-semibold" data-bs-dismiss="modal">Batal</button>
@@ -297,6 +308,17 @@
                         <div class="mb-2">
                             <label class="form-label small fw-semibold text-muted">Password Baru <span class="fw-normal">(Kosongkan jika tidak diubah)</span></label>
                             <input type="password" name="password" class="form-control rounded-3" placeholder="Isi hanya jika ingin reset password">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Penempatan Pos Area Parkir</label>
+                            <select name="area_id" class="form-select rounded-3" required>
+                                <option value="">-- Pilih Lokasi Tugas Jukir --</option>
+                                @foreach($areas as $areaItem)
+                                    <option value="{{ $areaItem->id }}">
+                                        📍 {{ $areaItem->nama_area }} ({{ $areaItem->kode_area }})
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
                     <div class="modal-footer border-0 pt-0 px-4 pb-4">

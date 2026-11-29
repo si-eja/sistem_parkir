@@ -77,6 +77,7 @@
 @section('content')
 @php
     $terisiCount = $kendaraan_aktif->count();
+    $sisaKuotaVal = $sisa_kuota ?? max(0, $area->kapasitas_total - $terisiCount);
     $persenTerisi = $area->kapasitas_total > 0 ? round(($terisiCount / $area->kapasitas_total) * 100) : 0;
     $jumlahMotor = $kendaraan_aktif->where('jenis_kendaraan', 'MOTOR')->count();
     $jumlahMobil = $kendaraan_aktif->where('jenis_kendaraan', 'MOBIL')->count();
@@ -86,25 +87,24 @@
 
 <div class="container-fluid p-0" data-aos="fade-up">
 
-    <!-- 1. HEADER AREA MONITORING & SWITCH AREA -->
+    <!-- 1. HEADER AREA MONITORING (POS TERKUNCI) -->
     <div class="dash-card card-unsil-hero mb-4">
         <div class="row align-items-center g-3">
-            <div class="col-lg-7">
+            <div class="col-lg-8">
                 <span class="badge badge-unsil-yellow rounded-pill px-3 py-1 mb-2 small">
                     <i class="bi bi-grid-3x3-gap-fill me-1"></i> Pemantauan Denah Slot Lapangan
                 </span>
                 <h4 class="fw-bold text-white mb-1">📍 {{ $area->nama_area }}</h4>
                 <small style="color: #bbf7d0;">Klik kotak slot mana pun untuk melihat detail kendaraan atau check-out cepat.</small>
             </div>
-            <div class="col-lg-5">
-                <label class="form-label small mb-1" style="color: #bbf7d0;">Pilih Area Pemantauan:</label>
-                <select class="form-select fw-bold border-0 rounded-3 shadow-sm" onchange="location = '?area_id=' + this.value;">
-                    @foreach($semua_area as $item)
-                        <option value="{{ $item->id }}" {{ $area->id == $item->id ? 'selected' : '' }}>
-                            📍 {{ $item->nama_area }} (Sisa: {{ max(0, $item->kapasitas_total - ($item->parkir_aktif_count ?? 0)) }})
-                        </option>
-                    @endforeach
-                </select>
+            <div class="col-lg-4 d-flex justify-content-lg-end">
+                <div class="d-flex align-items-center gap-2 bg-white bg-opacity-10 border border-warning border-opacity-50 px-3 py-2 rounded-3">
+                    <i class="bi bi-lock-fill text-warning fs-5"></i>
+                    <div class="text-start">
+                        <small class="d-block text-warning" style="font-size: 0.72rem; line-height: 1.1;">Pos Penjagaan Terkunci</small>
+                        <strong class="text-white small">Kode Area: {{ $area->kode_area }}</strong>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -114,7 +114,7 @@
         <div class="col-6 col-md-3">
             <div class="dash-card h-100" style="border-left: 4px solid var(--unsil-green);">
                 <small class="text-muted d-block">Slot Tersedia</small>
-                <h4 class="fw-bold text-unsil mb-0">{{ $sisa_kuota }} <span class="fs-6 fw-normal text-muted">/ {{ $area->kapasitas_total }}</span></h4>
+                <h4 class="fw-bold text-unsil mb-0">{{ $sisaKuotaVal }} <span class="fs-6 fw-normal text-muted">/ {{ $area->kapasitas_total }}</span></h4>
             </div>
         </div>
         <div class="col-6 col-md-3">
@@ -138,7 +138,7 @@
         <div class="col-6 col-md-3">
             <div class="dash-card h-100" style="border-left: 4px solid var(--unsil-yellow);">
                 <small class="text-muted d-block">Selesai Keluar Hari Ini</small>
-                <h4 class="fw-bold text-dark mb-0">{{ $riwayat_hari_ini->count() }} <span class="fs-6 fw-normal text-muted">Kendaraan</span></h4>
+                <h4 class="fw-bold text-dark mb-0">{{ isset($riwayat_hari_ini) ? $riwayat_hari_ini->count() : 0 }} <span class="fs-6 fw-normal text-muted">Kendaraan</span></h4>
             </div>
         </div>
     </div>
@@ -155,7 +155,7 @@
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <div class="btn-group btn-group-sm" role="group">
                     <button type="button" class="btn btn-success active filter-slot-btn" data-filter="ALL">Semua ({{ $area->kapasitas_total }})</button>
-                    <button type="button" class="btn btn-outline-success filter-slot-btn" data-filter="KOSONG">Kosong ({{ $sisa_kuota }})</button>
+                    <button type="button" class="btn btn-outline-success filter-slot-btn" data-filter="KOSONG">Kosong ({{ $sisaKuotaVal }})</button>
                     <button type="button" class="btn btn-outline-danger filter-slot-btn" data-filter="TERISI">Terisi ({{ $terisiCount }})</button>
                 </div>
                 <input type="text" id="searchSlotInput" class="form-control form-control-sm rounded-3" style="width: 180px;" placeholder="🔍 Cari Slot / Plat...">
@@ -192,7 +192,7 @@
                                          '{{ $isTerisi ? $dataParkir->plat_nomor : '' }}',
                                          '{{ $isTerisi ? ($dataParkir->jenis_kendaraan ?? 'MOTOR') : '' }}',
                                          '{{ $isTerisi ? \Carbon\Carbon::parse($dataParkir->created_at)->format('H:i') . ' WIB' : '' }}',
-                                         '{{ $isTerisi ? route('parkir.checkout', $dataParkir->id) : route('jukir.dashboard', ['area_id' => $area->id]) }}'
+                                         '{{ $isTerisi ? route('parkir.checkout', $dataParkir->id) : route('jukir.dashboard') }}'
                                      )">
                                     <div class="fw-bold small">{{ $kodeSlot }}</div>
                                     <div class="text-truncate" style="font-size: 0.68rem;">
@@ -233,7 +233,7 @@
                                      '{{ $isTerisi ? $dataParkir->plat_nomor : '' }}',
                                      '{{ $isTerisi ? ($dataParkir->jenis_kendaraan ?? 'MOTOR') : '' }}',
                                      '{{ $isTerisi ? \Carbon\Carbon::parse($dataParkir->created_at)->format('H:i') . ' WIB' : '' }}',
-                                     '{{ $isTerisi ? route('parkir.checkout', $dataParkir->id) : route('jukir.dashboard', ['area_id' => $area->id]) }}'
+                                     '{{ $isTerisi ? route('parkir.checkout', $dataParkir->id) : route('jukir.dashboard') }}'
                                  )">
                                 <div class="fw-bold small">{{ $kodeSlot }}</div>
                                 <div class="text-truncate" style="font-size: 0.68rem;">
@@ -264,7 +264,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($riwayat_hari_ini as $log)
+                    @forelse(($riwayat_hari_ini ?? collect()) as $log)
                         <tr>
                             <td><span class="badge bg-secondary">{{ $log->kode_slot_formatted }}</span></td>
                             <td class="fw-bold text-uppercase">{{ $log->plat_nomor }}</td>

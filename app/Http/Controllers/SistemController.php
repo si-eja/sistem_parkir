@@ -63,7 +63,8 @@ class SistemController extends Controller
         $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
-            'password' => 'required|string|min:6',
+            'password' => 'required|min:6',
+            'area_id'  => 'nullable|exists:areas,id',
         ]);
 
         User::create([
@@ -71,34 +72,36 @@ class SistemController extends Controller
             'email'    => $request->email,
             'password' => Hash::make($request->password),
             'role'     => 'JUKIR',
+            'area_id'  => $request->area_id,
         ]);
 
-        return back()->with('success', "Akun petugas parkir {$request->name} berhasil ditambahkan!");
+        return back()->with('success', 'Data petugas Jukir berhasil ditambahkan!');
     }
 
     // Edit Data / Reset Password Petugas Parkir
     public function updatePetugas(Request $request, $id)
     {
-        $petugas = User::where('role', 'JUKIR')->findOrFail($id);
+        $jukir = User::where('role', 'JUKIR')->findOrFail($id);
 
         $request->validate([
-            'name'     => 'required|string|max:255',
-            'email'    => 'required|email|unique:users,email,' . $petugas->id,
-            'password' => 'nullable|string|min:6',
+            'name'    => 'required|string|max:255',
+            'email'   => 'required|email|unique:users,email,' . $jukir->id,
+            'area_id' => 'nullable|exists:areas,id',
         ]);
 
-        $dataUpdate = [
-            'name'  => $request->name,
-            'email' => $request->email,
+        $data = [
+            'name'    => $request->name,
+            'email'   => $request->email,
+            'area_id' => $request->area_id,
         ];
 
         if ($request->filled('password')) {
-            $dataUpdate['password'] = Hash::make($request->password);
+            $data['password'] = Hash::make($request->password);
         }
 
-        $petugas->update($dataUpdate);
+        $jukir->update($data);
 
-        return back()->with('success', "Data petugas {$petugas->name} berhasil diperbarui!");
+        return back()->with('success', 'Penempatan dan data petugas berhasil diperbarui!');
     }
 
     // Hapus Akun Petugas Parkir

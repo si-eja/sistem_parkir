@@ -31,38 +31,25 @@ class Page extends Controller
 
     public function monitoring(Request $request)
     {
-        $semua_area = Area::withCount(['parkir as parkir_aktif_count' => function ($q) {$q->where('status', 'AKTIF');
-        }])->get();
+        $jukir = Auth::user();
 
-        $area =$request->area_id 
-            ? Area::find($request->area_id) 
-            : $semua_area->first();
-
-        if (!$area) {
-            return redirect()->route('jukir.dashboard')->with('warning', 'Belum ada data area parkir yang tersedia.');
+        // Jika akun Jukir belum ditempatkan oleh Admin, tampilkan halaman pemberitahuan
+        if (!$jukir->area_id) {
+            return view('belum');
         }
 
-        $kendaraan_aktif = Parkir::where('area_id',$area->id)
+        $area = Area::find($jukir->area_id);
+        if (!$area) {
+            return view('belum');
+        }
+
+        $kendaraan_aktif = Parkir::with('user')
+            ->where('area_id', $area->id)
             ->where('status', 'AKTIF')
             ->orderBy('nomor_slot', 'asc')
             ->get();
 
-        $riwayat_hari_ini = Parkir::where('area_id',$area->id)
-            ->where('status', 'SELESAI')
-            ->whereDate('updated_at', Carbon::now('Asia/Jakarta')->toDateString())
-            ->latest('updated_at')
-            ->take(10)
-            ->get();
-
-        $sisa_kuota = max(0, $area->kapasitas_total -$kendaraan_aktif->count());
-
-        return view('monitoringjukir', compact(
-            'semua_area',
-            'area',
-            'kendaraan_aktif',
-            'riwayat_hari_ini',
-            'sisa_kuota'
-        ));
+        return view('monitoringjukir', compact('area', 'kendaraan_aktif'));
     }
 
     public function showLogin()
@@ -114,16 +101,13 @@ class Page extends Controller
 
     public function petugas()
     {
-        $petugas = User::where('role', 'JUKIR')
+        $petugas = User::with('area')
+            ->where('role', 'JUKIR')
             ->orderBy('id', 'asc')
-            ->get()
-            ->map(function ($item,$key) {
-                $item->kode_petugas = '#JKR-' . str_pad($key + 1, 3, '0', STR_PAD_LEFT);
-                return $item;
-            })
-            ->sortByDesc('id')
-            ->values();
+            ->get();
 
-        return view('petugas', compact('petugas'));
+        $areas = Area::orderBy('nama_area', 'asc')->get();
+
+        return view('petugas', compact('petugas', 'areas'));
     }
 }

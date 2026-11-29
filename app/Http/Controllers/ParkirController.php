@@ -96,6 +96,14 @@ class ParkirController extends Controller
     // POS Jukir: Mode 1 Scan QR Universal (Masuk & Keluar) + Mode 2 Input Manual (Masuk)
     public function checkInJukir(Request $request)
     {
+        $jukir = Auth::user();
+        if (!$jukir->area_id) {
+            return redirect()->route('jukir.dashboard');
+        }
+        $area = Area::find($jukir->area_id);
+        if (!$area) {
+            return redirect()->route('jukir.dashboard');
+        }
         // 1. Validasi Umum
         $request->validate([
             'area_id'         => 'required|exists:areas,id',
@@ -221,72 +229,78 @@ class ParkirController extends Controller
         // =========================================================================
         // MODE 2: INPUT MANUAL (KHUSUS CHECK-IN KENDARAAN NON-AKUN / TAMU)
         // =========================================================================
+        // Di dalam method checkInJukir(Request $request)
         $request->validate([
-            'plat_nomor' => [
-                'required',
-                'string',
-                'max:12',
-                'regex:/^[A-Za-z]{1,2}\s?[1-9][0-9]{0,3}\s?[A-Za-z]{1,3}$/'
-            ],
-            'jenis_kendaraan' => 'required|in:MOTOR,MOBIL',
-        ], [
-            'plat_nomor.regex' => 'Format plat nomor tidak valid! Contoh yang benar: Z1234AB.'
+            'area_id'             => 'required|exists:areas,id',
+            'plat_nomor'          => ['required', 'string', 'max:11', 'regex:/^[A-Za-z]{1,2}\s?[1-9][0-9]{0,3}\s?[A-Za-z]{1,3}$/'],
+            'jenis_kendaraan'     => 'required|in:MOTOR,MOBIL',
+            'kategori_pengendara' => 'required|in:DOSEN,MAHASISWA',
+            'nomor_slot'          => 'nullable|integer|min:1',
         ]);
 
-        $plat = strtoupper(str_replace(' ', '', trim($request->plat_nomor)));
+        $area = Area::findOrFail($request->area_id);
+        $isDosen = $request->kategori_pengendara === 'DOSEN';
 
-        $cekPlatAktif = Parkir::where('plat_nomor', $plat)->where('status', 'AKTIF')->first();
-        if ($cekPlatAktif) {
-            return back()->with('error', "Kendaraan dengan plat {$plat} masih tercatat parkir aktif!");
+        // 1. Tolak jika area khusus Dosen tetapi Jukir memilih Mahasiswa/Tamu
+        if ($area->khusus_dosen && !$isDosen) {
+            return back()->with('error', 'AKSES DITOLAK: Area ' . $area->nama_area . ' khusus untuk kendaraan Dosen!');
         }
 
-        $area            = Area::findOrFail($request->area_id);
-        $batasDosen      = (int) ($area->kapasitas_dosen ?? 0);
-        $isAreaFullDosen = (bool) $area->khusus_dosen || ($batasDosen > 0 && $batasDosen >= (int) $area->kapasitas_total);
-
-        if ($isAreaFullDosen) {
-            return back()->with('error', "AKSES DITOLAK! {$area->nama_area} adalah area parkir khusus DOSEN (Wajib Scan QR Dosen).");
-        }
-
-        $slotTerpakai = Parkir::where('area_id', $area->id)
+        // 2. Tentukan rentang slot berdasarkan kategori pengendara
+        $batasDosen = $area->khusus_dosen ? $area->kapasitas_total : ($area->kapasitas_dosen ?? 0);
+        $slotTerisi = Parkir::where('area_id', $area->id)
             ->where('status', 'AKTIF')
             ->pluck('nomor_slot')
             ->toArray();
 
-        $nomorSlot = null;
+        // Jika Jukir memilih nomor slot manual, validasi kesesuaian zonanya
+        if ($request->filled('nomor_slot')) {
+            $slotDipilih = (int) $request->nomor_slot;
 
-        if (
-            $request->filled('nomor_slot') &&
-            (int) $request->nomor_slot > $batasDosen &&
-            (int) $request->nomor_slot <= $area->kapasitas_total &&
-            !in_array((int) $request->nomor_slot, $slotTerpakai)
-        ) {
-            $nomorSlot = (int) $request->nomor_slot;
+            if (in_array($slotDipilih, $slotTerisi)) {
+                return back()->with('error', 'Slot tersebut sudah terisi kendaraan lain.');
+            }
+            if ($isDosen && $batasDosen > 0 && $slotDipilih > $batasDosen) {
+                return back()->with('error', 'Slot yang dipilih berada di Zona Mahasiswa. Silakan pilih slot Zona Dosen (001 - ' . str_pad($batasDosen, 3, '0', STR_PAD_LEFT) . ').');
+            }
+            if (!$isDosen && $slotDipilih <= $batasDosen) {
+                return back()->with('error', 'AKSES DITOLAK: Slot ' . str_pad($slotDipilih, 3, '0', STR_PAD_LEFT) . ' adalah Zona Khusus Dosen!');
+            }
+
+            $nomorSlotFinal = $slotDipilih;
         } else {
-            for ($i = $batasDosen + 1; $i <= $area->kapasitas_total; $i++) {
-                if (!in_array($i, $slotTerpakai)) {
-                    $nomorSlot = $i;
+            // Alokasi slot otomatis sesuai rentang zona masing-masing
+            $startSlot = $isDosen ? 1 : ($batasDosen + 1);
+            $endSlot   = $isDosen ? ($batasDosen > 0 ? $batasDosen : $area->kapasitas_total) : $area->kapasitas_total;
+
+            $nomorSlotFinal = null;
+            for ($i = $startSlot; $i <= $endSlot; $i++) {
+                if (!in_array($i, $slotTerisi)) {
+                    $nomorSlotFinal = $i;
                     break;
                 }
             }
+
+            if (!$nomorSlotFinal) {
+                $labelZona = $isDosen ? 'Zona Dosen' : 'Zona Mahasiswa/Umum';
+                return back()->with('error', 'Kuota ' . $labelZona . ' di ' . $area->nama_area . ' sudah penuh!');
+            }
         }
 
-        if (!$nomorSlot) {
-            return back()->with('error', "AKSES DITOLAK! Kuota parkir umum di {$area->nama_area} sudah penuh.");
-        }
-
+        // Simpan data check-in manual
         Parkir::create([
             'user_id'         => null,
             'area_id'         => $area->id,
-            'plat_nomor'      => $plat,
+            'jukir_id'        => Auth::id(),
+            'plat_nomor'      => strtoupper(preg_replace('/\s+/', '', $request->plat_nomor)),
             'jenis_kendaraan' => $request->jenis_kendaraan,
-            'nomor_slot'      => $nomorSlot,
+            'nomor_slot'      => $nomorSlotFinal,
+            'waktu_masuk'     => now(),
             'status'          => 'AKTIF',
-            'input_oleh'      => 'JUKIR',
         ]);
 
-        $kodeSlot = $area->kode_area . str_pad($nomorSlot, 3, '0', STR_PAD_LEFT);
-        return back()->with('success', "Check-In Manual Berhasil! Kendaraan {$plat} masuk ke Slot {$kodeSlot}.");
+        $kodeSlot = $area->kode_area . str_pad($nomorSlotFinal, 3, '0', STR_PAD_LEFT);
+        return back()->with('success', 'Check-In Manual (' . $request->kategori_pengendara . ') berhasil! Ditempatkan di Slot ' . $kodeSlot);
     }
 
     // Process Check-Out (Melepaskan Slot Parkir)

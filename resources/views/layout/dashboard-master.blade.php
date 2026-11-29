@@ -234,15 +234,15 @@
                 <nav class="d-flex flex-column gap-2">
                     @if(Auth::user()->role === 'JUKIR')
                         <!-- MENU PAGE 1: POS CHECK-IN & SCAN -->
-                        <a href="{{ route('jukir.dashboard', ['area_id' => request('area_id')]) }}" 
+                        <a href="{{ route('jukir.dashboard') }}" 
                         class="nav-link-custom {{ request()->routeIs('jukir.dashboard') ? 'active' : '' }}">
                             <i class="bi bi-qr-code-scan fs-5"></i>
                             <span>POS Scan & Check-In</span>
                         </a>
 
                         <!-- MENU PAGE 2: MONITORING SLOT LAPANGAN -->
-                        <a href="{{ route('jukir.monitoringjukir', ['area_id' => request('area_id')]) }}" 
-                        class="nav-link-custom {{ request()->routeIs('jukir.monitoring') ? 'active' : '' }}">
+                        <a href="{{ route('jukir.monitoringjukir') }}" 
+                        class="nav-link-custom {{ request()->routeIs('jukir.monitoringjukir') ? 'active' : '' }}">
                             <i class="bi bi-grid-3x3-gap-fill fs-5"></i>
                             <span>Monitoring Slot Lapangan</span>
                         </a>

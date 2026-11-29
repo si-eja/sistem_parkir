@@ -218,24 +218,49 @@
                         </span>
                     </div>
 
-                    <!-- PILIHAN LOKASI POS PENJAGAAN AKTIF (DIPINDAHKAN KE SINI) -->
-                    <div class="p-3 rounded-3 mb-3" style="background-color: var(--unsil-green-light); border: 1px solid #b7e4c7;">
-                        <label class="form-label text-unsil small fw-bold mb-1">
-                            <i class="bi bi-geo-alt-fill me-1"></i> Lokasi Pos Penjagaan Aktif:
-                        </label>
-                        <select class="form-select fw-bold border-success border-opacity-25 rounded-3 shadow-sm" onchange="location = '?area_id=' + this.value;">
-                            @foreach($semua_area as $item)
-                                <option value="{{ $item->id }}" {{ $area->id == $item->id ? 'selected' : '' }}>
-                                    📍 {{ $item->nama_area }} (Sisa: {{ max(0, $item->kapasitas_total - ($item->parkir_aktif_count ?? 0)) }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                    <!-- INFO LOKASI POS PENJAGAAN TETAP (DITENTUKAN ADMIN) -->
+                    <div class="p-3 rounded-3 mb-3 d-flex align-items-center justify-content-between" style="background-color: var(--unsil-green-light); border: 1px solid #b7e4c7;">
+                        <div>
+                            <span class="text-unsil small fw-bold d-block">
+                                <i class="bi bi-geo-alt-fill me-1"></i> Pos Penjagaan Anda:
+                            </span>
+                            <span class="fw-bold text-dark fs-6">
+                                📍 {{ $area->nama_area }} {{ $area->khusus_dosen ? '[KHUSUS DOSEN]' : '' }}
+                            </span>
+                        </div>
+                        <span class="badge bg-white text-unsil border border-success border-opacity-25 rounded-pill px-3 py-1">
+                            <i class="bi bi-lock-fill me-1"></i> Terkunci
+                        </span>
+                    </div>  
 
                     <!-- FORM INPUT DATA MANUAL -->
                     <form action="{{ route('jukir.checkin') }}" method="POST" id="formManualCheckin">
                         @csrf
                         <input type="hidden" name="area_id" value="{{ $area->id }}">
+
+                        <!-- PILIHAN KATEGORI PENGENDARA (DOSEN / MAHASISWA) -->
+                        <div class="mb-3">
+                            <label class="form-label text-muted small fw-semibold">Kategori Pengendara</label>
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <input type="radio" class="btn-check" name="kategori_pengendara" id="katMahasiswa" value="MAHASISWA" checked {{ $area->khusus_dosen ? 'disabled' : '' }}>
+                                    <label class="btn btn-outline-success w-100 rounded-3 fw-semibold py-2 d-flex align-items-center justify-content-center gap-1" for="katMahasiswa">
+                                        <i class="bi bi-mortarboard-fill"></i> Mahasiswa / Tamu
+                                    </label>
+                                </div>
+                                <div class="col-6">
+                                    <input type="radio" class="btn-check" name="kategori_pengendara" id="katDosen" value="DOSEN" {{ $area->khusus_dosen ? 'checked' : '' }}>
+                                    <label class="btn btn-outline-warning text-dark w-100 rounded-3 fw-semibold py-2 d-flex align-items-center justify-content-center gap-1" for="katDosen">
+                                        <i class="bi bi-person-workspace"></i> Dosen / Staf
+                                    </label>
+                                </div>
+                            </div>
+                            @if($area->khusus_dosen)
+                                <div class="form-text text-danger small mt-1">
+                                    <i class="bi bi-exclamation-triangle-fill"></i> Pos ini khusus untuk <strong>Dosen</strong>. Mahasiswa/Tamu tidak diizinkan masuk.
+                                </div>
+                            @endif
+                        </div>
 
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-semibold">Plat Nomor Kendaraan</label>
@@ -247,7 +272,7 @@
                                 pattern="[A-Za-z]{1,2}\s?[1-9][0-9]{0,3}\s?[A-Za-z]{1,3}"
                                 title="Format plat nomor Indonesia yang valid (1-2 huruf depan, 1-4 angka, 1-3 huruf belakang. Contoh: Z1234AB)"
                                 oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-                                value="{{ old('plat_nomor', Auth::user()->plat_nomor ?? '') }}" 
+                                value="{{ old('plat_nomor') }}" 
                                 required>
                         </div>
 
@@ -262,10 +287,16 @@
                             <div class="col-6">
                                 <label class="form-label text-muted small fw-semibold">Pilih Slot (Opsional)</label>
                                 <select name="nomor_slot" class="form-select rounded-3">
-                                    <option value="">-- Otomatis --</option>
+                                    <option value="">-- Otomatis Sesuai Zona --</option>
                                     @if(isset($slot_kosong_list))
+                                        @php
+                                            $batasDosen = $area->khusus_dosen ? $area->kapasitas_total : ($area->kapasitas_dosen ?? 0);
+                                        @endphp
                                         @foreach($slot_kosong_list as $slotNum)
-                                            <option value="{{ $slotNum }}">Slot {{ $area->kode_area }}{{ str_pad($slotNum, 3, '0', STR_PAD_LEFT) }}</option>
+                                            @php $isSlotDosen = $slotNum <= $batasDosen; @endphp
+                                            <option value="{{ $slotNum }}">
+                                                Slot {{ $area->kode_area }}{{ str_pad($slotNum, 3, '0', STR_PAD_LEFT) }} {{ $isSlotDosen ? '(Zona Dosen)' : '(Umum)' }}
+                                            </option>
                                         @endforeach
                                     @endif
                                 </select>
@@ -280,9 +311,7 @@
                 </div>
             </div>
         </div>
-
     </div>
-
     <!-- BARIS 2 (DI BAWAH): TABEL KENDARAAN PARKIR AKTIF & AKSI CHECK-OUT -->
     <div class="row">
         <div class="col-12">

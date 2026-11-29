@@ -5,38 +5,47 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Area;
 use App\Models\Parkir;
+use Illuminate\Support\Facades\Auth;
 
 class AreaController extends Controller
 {
     public function dashboardJukir(Request $request)
     {
-        $semua_area = Area::withCount(['parkir as parkir_aktif_count' => function ($query) {$query->where('status', 'AKTIF');
-        }])->get();
+        $jukir = Auth::user();
 
-        $selectedAreaId = $request->query('area_id',$semua_area->first()->id ?? null);
-        $area = $selectedAreaId ? Area::findOrFail($selectedAreaId) : null;
+        // Jika akun Jukir belum ditempatkan oleh Admin, tampilkan halaman pemberitahuan
+        if (!$jukir->area_id) {
+            return view('belum');
+        }
 
-        $kendaraan_aktif = collect();$sisa_kuota = 0;
+        $area = Area::find($jukir->area_id);
+        if (!$area) {
+            return view('belum');
+        }
+
+        $kendaraan_aktif = Parkir::with('user')
+            ->where('area_id', $area->id)
+            ->where('status', 'AKTIF')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $sisa_kuota = max(0, $area->kapasitas_total - $kendaraan_aktif->count());
+
+        // Ambil daftar nomor slot yang masih kosong
+        $slot_terisi = $kendaraan_aktif->pluck('nomor_slot')->toArray();
         $slot_kosong_list = [];
-
-        if ($area) {$kendaraan_aktif = Parkir::with('user')
-                ->where('area_id', $area->id)
-                ->where('status', 'AKTIF')
-                ->orderBy('created_at', 'desc')
-                ->get();
-
-            $sisa_kuota = max(0, $area->kapasitas_total -$kendaraan_aktif->count());
-
-            // Hitung daftar slot kosong untuk dropdown pilihan slot opsional
-            $slot_terpakai =$kendaraan_aktif->pluck('nomor_slot')->toArray();
-            for ($i = 1; $i <= $area->kapasitas_total; $i++) {
-                if (!in_array($i,$slot_terpakai)) {
-                    $slot_kosong_list[] =$i;
-                }
+        for ($i = 1; $i <= $area->kapasitas_total; $i++) {
+            if (!in_array($i, $slot_terisi)) {
+                $slot_kosong_list[] = $i;
             }
         }
 
-        return view('jukir', compact('area', 'kendaraan_aktif', 'sisa_kuota', 'semua_area', 'slot_kosong_list'));
+        return view('jukir', compact(
+            'area',
+            'kendaraan_aktif',
+            'sisa_kuota',
+            'slot_kosong_list'
+        ));
     }
 
     public function dashboardAdmin()

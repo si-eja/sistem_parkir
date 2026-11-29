@@ -65,4 +65,8 @@ class User extends Authenticatable
     {
         return $this->hasOne(Pengendara::class, 'user_id');
     }
+    public function area()
+    {
+        return $this->belongsTo(Area::class, 'area_id');
+    }
 }
