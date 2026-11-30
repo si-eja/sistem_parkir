@@ -384,9 +384,10 @@
 
 </div>
 
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
     document.addEventListener("DOMContentLoaded", function() {
+        // Filter Pencarian Tabel
         const searchInput = document.getElementById('searchTable');
         if (searchInput) {
             searchInput.addEventListener('keyup', function() {
@@ -397,33 +398,61 @@
             });
         }
 
-        let html5QrcodeScanner = null;
+        // Kamera Scanner Langsung (Html5Qrcode)
+        let html5QrCode = null;
+        let isCameraRunning = false;
         const btnToggle = document.getElementById('btnToggleCamera');
+        const btnCameraText = document.getElementById('btnCameraText');
         const cameraContainer = document.getElementById('cameraContainer');
         const inputQrToken = document.getElementById('inputQrToken');
 
-        if (btnToggle) {
-            btnToggle.addEventListener('click', function() {
-                if (cameraContainer.classList.contains('d-none')) {
-                    cameraContainer.classList.remove('d-none');
-                    document.getElementById('btnCameraText').innerText = "Tutup Kamera";
-                    html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
-                    html5QrcodeScanner.render(onScanSuccess);
-                } else {
-                    cameraContainer.classList.add('d-none');
-                    document.getElementById('btnCameraText').innerText = "Buka Kamera Scan Universal";
-                    if (html5QrcodeScanner) html5QrcodeScanner.clear();
-                }
-            });
+        async function stopCamera() {
+            if (html5QrCode && isCameraRunning) {
+                try {
+                    await html5QrCode.stop();
+                    html5QrCode.clear();
+                } catch (e) {}
+            }
+            isCameraRunning = false;
+            cameraContainer.classList.add('d-none');
+            btnCameraText.innerText = "Buka Kamera Scan Universal";
         }
 
-        function onScanSuccess(decodedText) {
-            inputQrToken.value = decodedText;
-            if (html5QrcodeScanner) html5QrcodeScanner.clear();
-            cameraContainer.classList.add('d-none');
-            document.getElementById('btnCameraText').innerText = "Buka Kamera Scan Universal";
-            // Langsung submit ke form universal QR
-            document.getElementById('formUniversalQr').submit();
+        if (btnToggle) {
+            btnToggle.addEventListener('click', async function() {
+                if (typeof Html5Qrcode === "undefined") {
+                    alert("Library kamera gagal dimuat. Periksa koneksi internet Anda.");
+                    return;
+                }
+
+                if (!isCameraRunning) {
+                    cameraContainer.classList.remove('d-none');
+                    btnCameraText.innerText = "Memulai Kamera...";
+
+                    try {
+                        html5QrCode = new Html5Qrcode("reader");
+                        await html5QrCode.start(
+                            { facingMode: "environment" },
+                            { fps: 10, qrbox: { width: 240, height: 240 } },
+                            async (decodedText) => {
+                                inputQrToken.value = decodedText.trim();
+                                await stopCamera();
+                                document.getElementById('formUniversalQr').submit();
+                            },
+                            () => {} // Abaikan frame kosong saat mencari QR
+                        );
+                        isCameraRunning = true;
+                        btnCameraText.innerText = "Tutup Kamera";
+                    } catch (err) {
+                        isCameraRunning = false;
+                        cameraContainer.classList.add('d-none');
+                        btnCameraText.innerText = "Buka Kamera Scan Universal";
+                        alert("Kamera tidak dapat dibuka: " + err + "\nPastikan izin kamera di browser sudah diizinkan dan tidak dipakai aplikasi lain.");
+                    }
+                } else {
+                    await stopCamera();
+                }
+            });
         }
     });
 </script>

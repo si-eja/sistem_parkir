@@ -136,7 +136,7 @@ class ParkirController extends Controller
 
             $user = $pengendara->user;
 
-            // Cek apakah pengendara sedang parkir AKTIF (Check-Out Universal tetap diizinkan di gerbang mana pun)
+            // Cek apakah pengendara sedang parkir AKTIF (Check-Out Universal diizinkan di gerbang mana pun)
             $parkirAktif = Parkir::with('area')
                 ->where('user_id', $user->id)
                 ->where('status', 'AKTIF')
@@ -145,8 +145,7 @@ class ParkirController extends Controller
             if ($parkirAktif) {
                 $namaAreaAsal = $parkirAktif->area->nama_area ?? 'Area Kampus';
                 $parkirAktif->update([
-                    'status'       => 'SELESAI',
-                    'waktu_keluar' => Carbon::now('Asia/Jakarta'),
+                    'status' => 'SELESAI',
                 ]);
 
                 return back()->with('success', "Check-Out Universal Berhasil! {$user->name} ({$pengendara->kategori} - {$parkirAktif->plat_nomor}) keluar dari {$namaAreaAsal}.");
@@ -158,21 +157,20 @@ class ParkirController extends Controller
                 return back()->with('error', "Pengendara {$user->name} belum mengatur Plat Nomor di profilnya!");
             }
 
-            $area            = Area::findOrFail($request->area_id);
+            // Kunci area berdasarkan penempatan Jukir dari Admin
+            $jukir = Auth::user();
+            if (!$jukir->area_id) {
+                return redirect()->route('jukir.dashboard');
+            }
+
+            $area            = Area::findOrFail($jukir->area_id);
             $kategoriUser    = strtoupper($pengendara->kategori ?? 'MAHASISWA');
             $isDosen         = ($kategoriUser === 'DOSEN');
             $batasDosen      = (int) ($area->kapasitas_dosen ?? 0);
-            $isAreaFullDosen = (bool) $area->khusus_dosen || ($batasDosen > 0 && $batasDosen >= (int) $area->kapasitas_total);
+            $isAreaFullDosen = (bool) ($area->khusus_dosen ?? false) || ($batasDosen > 0 && $batasDosen >= (int) $area->kapasitas_total);
 
-            // TOLAK JIKA AREA DIKUNCI KHUSUS DOSEN & YANG SCAN BUKAN DOSEN
             if ($isAreaFullDosen && !$isDosen) {
                 return back()->with('error', "AKSES DITOLAK! {$area->nama_area} adalah area parkir khusus DOSEN. Akun {$user->name} terdaftar sebagai {$kategoriUser}.");
-            }
-
-            // TOLAK JIKA MAHASISWA DIPILIHKAN SLOT DI DALAM ZONA DOSEN
-            if (!$isDosen && $request->filled('nomor_slot') && (int) $request->nomor_slot <= $batasDosen) {
-                $kodeTarget = $area->kode_area . str_pad($request->nomor_slot, 3, '0', STR_PAD_LEFT);
-                return back()->with('error', "AKSES DITOLAK! Slot {$kodeTarget} berada di Zona Khusus Dosen.");
             }
 
             $slotTerpakai = Parkir::where('area_id', $area->id)
@@ -187,7 +185,6 @@ class ParkirController extends Controller
             $nomorSlot = null;
 
             if ($isDosen) {
-                // Dosen: Prioritas slot 1 s/d batasDosen, lalu lanjut ke slot umum jika zona dosen penuh
                 for ($i = 1; $i <= $area->kapasitas_total; $i++) {
                     if (!in_array($i, $slotTerpakai)) {
                         $nomorSlot = $i;
@@ -195,7 +192,6 @@ class ParkirController extends Controller
                     }
                 }
             } else {
-                // Mahasiswa: Hanya boleh masuk mulai slot batasDosen + 1 s/d kapasitas_total
                 for ($i = $batasDosen + 1; $i <= $area->kapasitas_total; $i++) {
                     if (!in_array($i, $slotTerpakai)) {
                         $nomorSlot = $i;
@@ -203,7 +199,6 @@ class ParkirController extends Controller
                     }
                 }
 
-                // Jika slot umum habis sementara slot dosen masih kosong, tolak akses Mahasiswa
                 if (!$nomorSlot) {
                     $akhirZonaDosen = $area->kode_area . str_pad($batasDosen, 3, '0', STR_PAD_LEFT);
                     return back()->with('error', "AKSES DITOLAK! Kuota parkir Mahasiswa di {$area->nama_area} sudah penuh. Sisa slot ({$area->kode_area}001–{$akhirZonaDosen}) dikhususkan untuk DOSEN.");
@@ -217,7 +212,6 @@ class ParkirController extends Controller
                 'jenis_kendaraan' => strtoupper($pengendara->jenis_kendaraan ?? 'MOTOR'),
                 'nomor_slot'      => $nomorSlot,
                 'status'          => 'AKTIF',
-                'input_oleh'      => 'JUKIR',
             ]);
 
             $kodeSlot  = $area->kode_area . str_pad($nomorSlot, 3, '0', STR_PAD_LEFT);
@@ -291,11 +285,9 @@ class ParkirController extends Controller
         Parkir::create([
             'user_id'         => null,
             'area_id'         => $area->id,
-            'jukir_id'        => Auth::id(),
             'plat_nomor'      => strtoupper(preg_replace('/\s+/', '', $request->plat_nomor)),
             'jenis_kendaraan' => $request->jenis_kendaraan,
             'nomor_slot'      => $nomorSlotFinal,
-            'waktu_masuk'     => now(),
             'status'          => 'AKTIF',
         ]);
 
